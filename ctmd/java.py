@@ -9,6 +9,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from . import plat
+
 _CACHE: dict = {}
 
 
@@ -32,7 +34,8 @@ def _vendor_from_path(p: str) -> str:
     for key, name in (("adoptium", "Adoptium"), ("temurin", "Adoptium"),
                       ("zulu", "Zulu"), ("microsoft", "Microsoft"),
                       ("amazon", "Corretto"), ("corretto", "Corretto"),
-                      ("oracle", "Oracle"), ("java", "Java")):
+                      ("oracle", "Oracle"), ("ibm", "IBM"),
+                      ("openjdk", "OpenJDK"), ("java", "Java")):
         if key in low:
             return name
     return "Java"
@@ -43,19 +46,17 @@ def _candidate_dirs() -> list:
     env = os.environ.get("JAVA_HOME")
     if env:
         dirs.append(Path(env))
-    roots = [
-        Path(r"C:\Program Files\Java"),
-        Path(r"C:\Program Files\Eclipse Adoptium"),
-        Path(r"C:\Program Files\Microsoft"),
-        Path(r"C:\Program Files\Zulu"),
-        Path(r"C:\Program Files\Amazon Corretto"),
-        Path(r"C:\Program Files\BellSoft"),
-        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs",
-        Path(os.environ.get("APPDATA", "")) / ".minecraft" / "runtime",
-    ]
-    for root in roots:
+    for root in plat.java_home_candidates():
         try:
             if not root.exists():
+                continue
+            if root.name == "runtime":
+                # 启动器自带的运行时：结构是 runtime/<平台>/<版本>/bin/java，比安装目录多一层
+                for child in root.iterdir():
+                    if child.is_dir():
+                        for sub in child.iterdir():
+                            if sub.is_dir():
+                                dirs.append(sub)
                 continue
             for child in root.iterdir():
                 if child.is_dir():
@@ -65,21 +66,18 @@ def _candidate_dirs() -> list:
                             dirs.append(child / "jre")
         except OSError:
             pass
-    # 启动器自带的运行时
-    mc_runtime = Path(os.environ.get("APPDATA", "")) / ".minecraft" / "runtime"
-    if mc_runtime.exists():
-        for child in mc_runtime.iterdir():
-            if child.is_dir():
-                for sub in child.iterdir():
-                    if sub.is_dir():
-                        dirs.append(sub)
     return dirs
 
 
 def _exe_for(home: Path) -> tuple:
-    """返回 (java.exe, javaw.exe) 路径，没有的给空串。"""
-    j = home / "bin" / "java.exe"
-    w = home / "bin" / "javaw.exe"
+    """返回 (java, javaw) 路径，没有的给空串。
+
+    文件名来自 plat.java_bin_names()：Windows 上是 java.exe / javaw.exe，
+    其他平台两者都是 java（没有无窗口版本）。
+    """
+    java_name, javaw_name = plat.java_bin_names()
+    j = home / "bin" / java_name
+    w = home / "bin" / javaw_name
     return (str(j) if j.exists() else "", str(w) if w.exists() else "")
 
 
@@ -104,9 +102,10 @@ def scan(force: bool = False) -> list:
         return _CACHE.get("list", [])
 
     homes = []
-    for name in ("java", "javaw"):
+    for name in dict.fromkeys(plat.java_bin_names()):
         which = shutil.which(name)
         if which:
+            # resolve：Linux 上 /usr/bin/java 是指向 /usr/lib/jvm/<版本>/bin/java 的符号链接
             homes.append(Path(which).resolve().parent.parent)
     homes.extend(_candidate_dirs())
 

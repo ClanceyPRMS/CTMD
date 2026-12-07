@@ -17,7 +17,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-IS_WINDOWS = os.name == "nt"
+from .plat import IS_WINDOWS
+
 FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 
 __all__ = [

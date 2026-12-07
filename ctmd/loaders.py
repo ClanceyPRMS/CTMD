@@ -383,7 +383,7 @@ def install_forge(cfg: Config, sources: SourceManager, mc_dir: Path,
     else:
         log(f"使用缓存的安装器：{installer.name}")
 
-    # 2) Java（安装器要控制台输出，优先 java.exe 而不是 javaw.exe）
+    # 2) Java（安装器要控制台输出，优先控制台版 java 而不是无窗口版 javaw）
     if java_exe:
         j = {"exe": java_exe}
     else:

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-from . import net
+from . import net, plat
 from .config import Config
 from .downloader import Task
 from .fsutil import long_path
@@ -95,13 +95,11 @@ def get_version_json(cfg: Config, sources: SourceManager, version_id: str,
 # ---------------------------------------------------------------- 规则匹配
 
 def _os_name() -> str:
-    return "windows" if platform.system() == "Windows" else (
-        "osx" if platform.system() == "Darwin" else "linux")
+    return plat.name()
 
 
 def _os_arch() -> str:
-    m = platform.machine().lower()
-    return "x86" if m in ("x86", "i386", "i686") else "x64"
+    return plat.arch()
 
 
 def rules_allow(rules, features: Optional[dict] = None) -> bool:

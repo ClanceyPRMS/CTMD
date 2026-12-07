@@ -217,6 +217,30 @@ uv run python build.py                   :: 用 .venv 里的 PyInstaller 打包
 * 没有装 uv 也没关系，`python ctmd.py`、`python build.py` 照样工作；
   两边打出来的是同一个东西（单文件约 12 MB，已在空目录验证过 config/store/instances 落位）。
 
+## Linux / macOS
+
+CTMD 是跨平台的：所有操作系统相关的判断都集中在 `ctmd/plat.py`，Windows 行为保持原样。
+
+* **依赖**：`python3`（3.10+，必须带 tkinter）+ `tk`
+* **启动**：`./ctmd.sh` 或 `python3 ctmd.py gui`
+* **Arch**：`sudo pacman -S tk jre-openjdk`
+* **装桌面快捷方式**：`python3 tools/install_desktop.py`
+  （把 `packaging/ctmd.desktop` 里的 `__ROOT__` 换成本项目路径，写到
+  `~/.local/share/applications/ctmd.desktop`）
+* **打包**：`/usr/bin/python3 build.py` → `dist/CTMD`（Windows 是 `dist\CTMD.exe`）
+
+> ⚠ **解释器警告（Linux 最容易踩）**：有些打包的 Python（uv 下载的 cpython、
+> Hermes 自带的 3.14.9）其 Tk **没有编译 Xft**，`families()` 只剩 `fixed` 一个字体族，
+> 界面上的中文会**整段消失**（不是方块，是直接不显示），`measure("中文")` 返回 0。
+>
+> 自查一行：
+> ```bash
+> python3 -c "import tkinter;r=tkinter.Tk();print(r.tk.call('tk::pkgconfig','get','fontsystem'))"
+> # 期望输出 xft；输出 x11 就换解释器
+> ```
+> `ctmd.sh` 会自动跳过这类解释器去挑 `/usr/bin/python3`；打包时 `build.py` 会直接
+> 拒绝在非 xft 的解释器上打 Linux 包（确实要打加 `--allow-no-xft`）。
+
 ---
 
 ## 实测记录（2026-10-21，本机）

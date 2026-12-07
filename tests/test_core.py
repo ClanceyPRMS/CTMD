@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -29,9 +30,19 @@ class RuleTests(unittest.TestCase):
         self.assertFalse(manifest.rules_allow(rules))
 
     def test_allow_then_disallow(self):
+        # 平台固定成 windows 才能断言「disallow windows 命中」，
+        # 否则在 Linux 上规则不匹配、allowed 会保持 True。
         rules = [{"action": "allow"},
                  {"action": "disallow", "os": {"name": "windows"}}]
-        self.assertFalse(manifest.rules_allow(rules))
+        with mock.patch("ctmd.manifest._os_name", return_value="windows"):
+            self.assertFalse(manifest.rules_allow(rules))
+
+    def test_allow_then_disallow_other_os(self):
+        # 同结构：平台是 linux 时 disallow windows 不命中，allow 生效。
+        rules = [{"action": "allow"},
+                 {"action": "disallow", "os": {"name": "windows"}}]
+        with mock.patch("ctmd.manifest._os_name", return_value="linux"):
+            self.assertTrue(manifest.rules_allow(rules))
 
     def test_features_default_false(self):
         rules = [{"action": "allow", "features": {"has_custom_resolution": True}}]
@@ -40,7 +51,9 @@ class RuleTests(unittest.TestCase):
 
     def test_arch_x86_not_match(self):
         rules = [{"action": "allow", "os": {"name": "windows", "arch": "x86"}}]
-        self.assertFalse(manifest.rules_allow(rules))
+        with mock.patch("ctmd.manifest._os_name", return_value="windows"), \
+                mock.patch("ctmd.manifest._os_arch", return_value="x64"):
+            self.assertFalse(manifest.rules_allow(rules))
 
 
 class MavenTests(unittest.TestCase):

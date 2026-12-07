@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import queue
 import sys
 import threading
@@ -11,7 +10,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
-from . import __version__, instance as inst_mod, java, service
+from . import __version__, instance as inst_mod, java, plat, service
 from . import net as net_mod
 from .config import Config
 from .downloader import Progress
@@ -43,11 +42,7 @@ def _fmt_eta(sec: float) -> str:
 
 
 def enable_dpi() -> None:
-    try:
-        import ctypes
-        ctypes.windll.shcore.SetProcessDpiAwareness(1)
-    except Exception:
-        pass
+    plat.enable_dpi()
 
 
 def asset_path(name: str) -> "Path | None":
@@ -78,16 +73,15 @@ class App:
         self._detail_seq = 0
 
         self.root = tk.Tk()
+        # 模块级 FONT 仍是 Windows 默认值；这里按本机真实存在的字体族覆盖它，
+        # 之后的 _style() 和 _ImportDialog 等模块级引用拿到的都是更新后的值。
+        global FONT
+        FONT = plat.ui_font(self.root)
         self.root.title(f"CTMD · Creative Trinity Minecraft Downloader  v{__version__}")
         self.root.geometry("1180x880")
         self.root.minsize(1000, 720)
         self.root.configure(bg=BG)
-        ico = asset_path("ctmd.ico")
-        if ico:
-            try:
-                self.root.iconbitmap(default=str(ico))
-            except Exception:
-                pass
+        plat.set_window_icon(self.root)
         self._style()
         self._build()
         self.root.after(80, self._pump)
@@ -450,6 +444,10 @@ class App:
     def _boot(self) -> None:
         self._log(f"CTMD {__version__} 启动，程序目录：{self.cfg.root}")
         self._log(f"共享仓库：{self.cfg.store_dir}")
+        warn = plat.font_warning()
+        if warn:
+            self._log(f"⚠ {warn}")
+            messagebox.showwarning("CTMD · 字体", warn)
         self._reload_instances()
         self._load_versions(False)
         threading.Thread(target=self._measure_bg, daemon=True).start()
@@ -629,7 +627,7 @@ class App:
 
     def _open_last(self) -> None:
         if self.last_install_dir and Path(self.last_install_dir).exists():
-            os.startfile(str(self.last_install_dir))
+            plat.open_path(self.last_install_dir)
 
     # ------------------------------------------------------------ 实例页
     def _reload_instances(self) -> None:
@@ -653,7 +651,7 @@ class App:
         if name and name in rows:
             p = rows[name].mc_dir
             if p.exists():
-                os.startfile(str(p))
+                plat.open_path(p)
 
     def _inst_copy(self) -> None:
         name = self._inst_selected()
@@ -775,7 +773,8 @@ class App:
                         own = java.find_for(jvm) if jvm else None
                         if jvm and not own:
                             self.java_label.configure(
-                                text=f"⚠ 没找到 Java {jvm}，启动前需要先安装", foreground="#b45309")
+                                text=f"⚠ 没找到 Java {jvm}。{plat.java_install_hint(jvm)}",
+                                foreground="#b45309")
                         else:
                             self.java_label.configure(
                                 text=java.summary_line(), foreground=MUTED)
@@ -866,14 +865,18 @@ class App:
         self.prog_right.configure(text=f"用时 {res.elapsed:.0f}s")
         self._reload_instances()
         self._log(f"实例已就绪：{info.mc_dir}")
+        if plat.IS_WINDOWS:
+            howto = ("PCL2 → 设置 → 启动器 → 游戏目录 → 添加，选这个文件夹即可。\n"
+                     "HMCL → 设置 → 游戏目录 → 添加游戏目录。\n\n")
+        else:
+            howto = "在启动器里把这个 .minecraft 目录添加为游戏目录。\n\n"
         msg = (f"实例「{info.name}」已创建完成。\n\n"
                f"版本：{info.version}（需要 Java {info.java_major}）\n"
                f"游戏目录：\n{info.mc_dir}\n\n"
-               "PCL2 → 设置 → 启动器 → 游戏目录 → 添加，选这个文件夹即可。\n"
-               "HMCL → 设置 → 游戏目录 → 添加游戏目录。\n\n"
+               + howto +
                "现在打开文件夹吗？")
         if messagebox.askyesno("CTMD · 完成", msg):
-            os.startfile(str(info.path))
+            plat.open_path(info.path)
 
     def _on_verify(self, r) -> None:
         if r.get("ok"):
@@ -985,7 +988,7 @@ class _ImportDialog(tk.Toplevel):
                   justify="left").pack(anchor="w", pady=(2, 12))
 
         # 默认：同盘就用硬链接（快、不占地方），跨盘只能复制
-        same_drive = (str(mc.drive).upper() == str(self.app.cfg.instances_dir.drive).upper())
+        same_drive = plat.same_device(mc, self.app.cfg.instances_dir)
         self.mode = tk.StringVar(value="link" if same_drive else "copy")
         box = ttk.LabelFrame(body, text="存档 / 模组怎么搬", padding=10)
         box.pack(fill="x")
@@ -993,11 +996,17 @@ class _ImportDialog(tk.Toplevel):
             ttk.Radiobutton(box, text=label, value=val,
                             variable=self.mode).pack(anchor="w")
         if same_drive:
-            ttk.Label(box, text=f"检测到同一块磁盘（{mc.drive}），默认硬链接，几乎瞬间完成。",
-                      style="Muted.TLabel").pack(anchor="w", pady=(4, 0))
+            if plat.IS_WINDOWS:
+                tip = f"检测到同一块磁盘（{mc.drive}），默认硬链接，几乎瞬间完成。"
+            else:
+                tip = "检测到源目录和实例目录在同一块磁盘上，默认硬链接，几乎瞬间完成。"
         else:
-            ttk.Label(box, text=f"源目录在 {mc.drive} 盘，跨盘不能硬链接，默认复制。",
-                      style="Muted.TLabel").pack(anchor="w", pady=(4, 0))
+            if plat.IS_WINDOWS:
+                tip = f"源目录在 {mc.drive} 盘，跨盘不能硬链接，默认复制。"
+            else:
+                tip = "源目录和实例目录不在同一块磁盘上，不能硬链接，默认复制。"
+        ttk.Label(box, text=tip,
+                  style="Muted.TLabel").pack(anchor="w", pady=(4, 0))
 
         self.share = tk.StringVar(value="local")
         box2 = ttk.LabelFrame(body, text="assets / libraries（体积大头）", padding=10)

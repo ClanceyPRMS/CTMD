@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CTMD
+Comment=Creative Trinity Minecraft Downloader
+Exec=__ROOT__/ctmd.sh
+Icon=__ROOT__/assets/ctmd.png
+Terminal=false
+Categories=Game;Utility;
