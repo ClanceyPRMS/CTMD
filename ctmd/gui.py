@@ -869,7 +869,8 @@ class App:
             howto = ("PCL2 → 设置 → 启动器 → 游戏目录 → 添加，选这个文件夹即可。\n"
                      "HMCL → 设置 → 游戏目录 → 添加游戏目录。\n\n")
         else:
-            howto = "在启动器里把这个 .minecraft 目录添加为游戏目录。\n\n"
+            howto = ("HMCL / Prism Launcher：设置 → 启动器 → 添加游戏目录，选这个文件夹即可。\n"
+                     "（PCL2 只有 Windows 版，Linux 上用 HMCL 或 Prism）\n\n")
         msg = (f"实例「{info.name}」已创建完成。\n\n"
                f"版本：{info.version}（需要 Java {info.java_major}）\n"
                f"游戏目录：\n{info.mc_dir}\n\n"

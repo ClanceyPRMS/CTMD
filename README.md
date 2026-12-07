@@ -229,6 +229,20 @@ CTMD 是跨平台的：所有操作系统相关的判断都集中在 `ctmd/plat.
   `~/.local/share/applications/ctmd.desktop`）
 * **打包**：`/usr/bin/python3 build.py` → `dist/CTMD`（Windows 是 `dist\CTMD.exe`）
 
+### Linux 上用什么启动器
+
+**PCL2 只有 Windows 版**（WPF + .NET，官方明确不支持 macOS/Linux，Wine 也不在支持范围）。
+CTMD 生成的实例是标准 `.minecraft` 结构，直接喂给跨平台启动器就行：
+
+| 启动器 | Linux 上怎么装 | CTMD 实例怎么导入 |
+|---|---|---|
+| **HMCL** | 下载 `HMCL-3.17.3.jar`，`java -jar HMCL-3.17.3.jar` | 设置 → 启动器 → 添加游戏目录，选实例里的 `.minecraft` |
+| **Prism Launcher** | `sudo pacman -S prismlauncher` | 添加实例 → 导入 → 选 `.minecraft` 目录 |
+| 官方启动器 | 官方有 Linux 包；Arch 走 AUR | 靠 CTMD 写的 `launcher_profiles.json` |
+
+本机实测（2026-12）：HMCL 3.17.3 + JRE 21 直接认出 CTMD 装的 1.5.2，主界面显示
+「实例管理 1.5.2」、启动按钮变成「启动游戏 1.5.2」。
+
 > ⚠ **解释器警告（Linux 最容易踩）**：有些打包的 Python（uv 下载的 cpython、
 > Hermes 自带的 3.14.9）其 Tk **没有编译 Xft**，`families()` 只剩 `fixed` 一个字体族，
 > 界面上的中文会**整段消失**（不是方块，是直接不显示），`measure("中文")` 返回 0。
